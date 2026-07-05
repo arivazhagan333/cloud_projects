@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AeroBite | Shopping Cart</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Premium Header -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        Aero<span>Bite</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Menu</a></li>
+        <li><a href="orders.html">My Orders</a></li>
+        <li id="admin-nav-link" style="display: none;"><a href="admin.html">Admin</a></li>
+        <li class="cart-badge-container">
+          <a href="cart.html" class="active">Cart <span class="cart-count" id="cart-count">0</span></a>
+        </li>
+        <li id="auth-btn-container">
+          <a href="login.html" class="btn btn-primary">Login</a>
+        </li>
+      </ul>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2 style="margin-bottom: 2rem; font-size: 2rem;">Your Culinary Selection</h2>
+    
+    <div class="cart-layout">
+      <!-- Cart items container -->
+      <div>
+        <div class="cart-items-list" id="cart-items-list">
+          <!-- Dynamically filled with JS -->
+          <div class="empty-state">Your selection is currently empty.</div>
+        </div>
+      </div>
+
+      <!-- Order Summary Card -->
+      <div class="glass-card cart-summary" id="cart-summary-card" style="display: none;">
+        <h3 style="margin-bottom: 1.5rem; font-size: 1.3rem;">Order Summary</h3>
+        
+        <div class="summary-row">
+          <span>Subtotal</span>
+          <span id="summary-subtotal">$0.00</span>
+        </div>
+        <div class="summary-row">
+          <span>Delivery Fee</span>
+          <span id="summary-delivery">$3.99</span>
+        </div>
+        <div class="summary-row total">
+          <span>Total</span>
+          <span id="summary-total">$0.00</span>
+        </div>
+
+        <form id="checkout-form" style="margin-top: 1.5rem;">
+          <div class="form-group">
+            <label for="address">Delivery Address</label>
+            <input type="text" id="address" required placeholder="123 Luxury Ave, Apt 4B">
+          </div>
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" required placeholder="+1 (555) 019-2834">
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Confirm & Place Order</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast">Order placed successfully!</div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script>
+    // Document ready listener for cart operations
+    document.addEventListener('DOMContentLoaded', () => {
+      renderCartPage();
+
+      document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (!AeroAuth.isAuthenticated()) {
+          showToast('Please login to place an order.');
+          setTimeout(() => { window.location.href = 'login.html'; }, 1500);
+          return;
+        }
+
+        const address = document.getElementById('address').value;
+        const phone = document.getElementById('phone').value;
+        const cart = AeroCart.getCart();
+
+        const orderItems = cart.map(item => ({
+          foodId: item.id,
+          quantity: item.qty
+        }));
+
+        try {
+          const res = await fetch('/api/orders', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${AeroAuth.getToken()}`
+            },
+            body: JSON.stringify({
+              items: orderItems,
+              deliveryAddress: address,
+              phone: phone
+            })
+          });
+
+          const data = await res.json();
+          if (res.ok) {
+            showToast('Thank you! Your gourmet order is being prepared.');
+            AeroCart.clearCart();
+            setTimeout(() => {
+              window.location.href = 'orders.html';
+            }, 1500);
+          } else {
+            showToast(data.message || 'Failed to place order.');
+          }
+        } catch (error) {
+          showToast('Connection error placing order.');
+        }
+      });
+    });
+
+    function renderCartPage() {
+      const listContainer = document.getElementById('cart-items-list');
+      const summaryCard = document.getElementById('cart-summary-card');
+      const cart = AeroCart.getCart();
+
+      if (cart.length === 0) {
+        listContainer.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🛒</div>
+            <p>Your cart is empty. Explore our delicious dishes to add food.</p>
+            <a href="index.html" class="btn btn-primary" style="margin-top: 1.5rem;">Explore Menu</a>
+          </div>`;
+        summaryCard.style.display = 'none';
+        return;
+      }
+
+      summaryCard.style.display = 'block';
+      listContainer.innerHTML = '';
+
+      let subtotal = 0;
+
+      cart.forEach(item => {
+        const itemTotal = item.price * item.qty;
+        subtotal += itemTotal;
+
+        const card = document.createElement('div');
+        card.className = 'glass-card cart-item';
+        card.innerHTML = `
+          <img class="cart-item-img" src="${item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=150'}" alt="${item.name}">
+          <div class="cart-item-info">
+            <h4 class="cart-item-title">${item.name}</h4>
+            <p class="cart-item-price">$${parseFloat(item.price).toFixed(2)}</p>
+          </div>
+          <div class="cart-item-qty">
+            <button class="qty-btn" onclick="adjustQty(${item.id}, -1)">-</button>
+            <span>${item.qty}</span>
+            <button class="qty-btn" onclick="adjustQty(${item.id}, 1)">+</button>
+          </div>
+        `;
+        listContainer.appendChild(card);
+      });
+
+      const delivery = 3.99;
+      const total = subtotal + delivery;
+
+      document.getElementById('summary-subtotal').innerText = `$${subtotal.toFixed(2)}`;
+      document.getElementById('summary-total').innerText = `$${total.toFixed(2)}`;
+    }
+
+    window.adjustQty = (id, delta) => {
+      AeroCart.updateQuantity(id, delta);
+      renderCartPage();
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2500);
+    }
+  </script>
+</body>
+</html>

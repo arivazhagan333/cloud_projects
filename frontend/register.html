@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AeroBite | Register</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Premium Header -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        Aero<span>Bite</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Menu</a></li>
+        <li><a href="orders.html">My Orders</a></li>
+        <li class="cart-badge-container">
+          <a href="cart.html">Cart <span class="cart-count" id="cart-count">0</span></a>
+        </li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- Register Card Section -->
+  <main class="auth-wrapper">
+    <div class="auth-card glass-card">
+      <div class="auth-header">
+        <h2>Join AeroBite</h2>
+        <p>Create an account to explore premium culinary options</p>
+      </div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" required placeholder="John Doe">
+        </div>
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" required placeholder="name@example.com">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label for="role">Account Type</label>
+          <select id="role" required>
+            <option value="customer">Customer (Order Food)</option>
+            <option value="admin">Admin (Manage Foods & Orders)</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Create Account</button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="login.html">Login here</a>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast">Registration successful!</div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script>
+    // Local page specific handler for registration
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value;
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const role = document.getElementById('role').value;
+      
+      const success = await AeroAuth.register(name, email, password, role);
+      if (success) {
+        showToast('Registration successful! Logging you in...');
+        setTimeout(() => {
+          window.location.href = 'index.html';
+        }, 1200);
+      } else {
+        showToast('Registration failed. Email might already exist.');
+      }
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2500);
+    }
+  </script>
+</body>
+</html>
